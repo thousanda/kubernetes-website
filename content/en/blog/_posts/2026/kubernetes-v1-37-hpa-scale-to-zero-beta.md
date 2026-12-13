@@ -81,8 +81,8 @@ metric is unavailable.
 
 ## Configure the HPA
 
-The following HPA targets a Deployment named `queue-worker`. It allows between zero
-and ten replicas, with one replica requested for each 30 queued tasks:
+The following HPA targets a Deployment named `queue-worker` and allows between zero
+and ten replicas. Its `Value` target of 30 applies to the total queue length:
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -111,9 +111,15 @@ spec:
         value: "30"
 ```
 
-When the queue is empty, the HPA can reduce the Deployment to zero replicas. When
-tasks arrive, the external metric remains available and the HPA calculates a new
-replica count, capped at ten by `maxReplicas`.
+When the queue is empty, the HPA can reduce the Deployment to zero replicas. The
+external metric remains available while no workers are running. For example, if
+60 tasks arrive after the HPA scales the Deployment to zero, it recommends two
+replicas before applying scaling policies.
+
+When the Deployment has running workers and the metric is outside the tolerance,
+the HPA multiplies the ratio of the total queue length to the target by the number
+of ready Pods and rounds up. To configure a fixed number of queued tasks per worker,
+see the [external metrics walkthrough](/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/#autoscaling-on-metrics-not-related-to-kubernetes-objects).
 
 Start the Deployment with at least one replica. Manually setting a Deployment to zero
 has always paused autoscaling. The HPA preserves that behavior and will not wake a
